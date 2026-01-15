@@ -6,17 +6,17 @@
     "purpose_of_extraction": "to extract information from medical laboratory test results",
     "document_type": "medical lab test reports",
     "additional_instructions": "For multiple tests, if the conclusion is 'ABNORMAL', or 'BORDERLINE', indicate in bracket which test result is abnormal, e.g., ABNORMAL (HbA1C)",
-    "created_at": "2025-07-21T17:38:07.199523",
+    "created_at": "2026-01-15T10:08:59.842310",
     "fields": [
       {
-        "field_name": "test(s)",
+        "field_name": "test",
         "field_type": "str",
         "description": "name(s) of the lab test(s). Separate by semi colon if there are multiple tests.",
         "required": true,
         "enum_values": null
       },
       {
-        "field_name": "Result(s)",
+        "field_name": "Result",
         "field_type": "str",
         "description": "The figures or remarks against the result(s). Separate by semi colon if there are multiple tests.",
         "required": true,

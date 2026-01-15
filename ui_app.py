@@ -19,6 +19,7 @@ from model_generator import ModelGenerator
 from document_parser import DocumentParser
 from openai_extractor import OpenAIExtractor
 from claude_extractor import ClaudeExtractor
+from ollama_extractor import OllamaExtractor
 
 def get_api_config():
     """Get API configuration based on whether Azure endpoint is selected"""
@@ -744,7 +745,7 @@ def configuration_section():
         
         st.session_state.model_generation_model = st.selectbox(
             "Model for Data Model Generation",
-            options=['claude-sonnet-4-20250514', 'gpt-4.1-2025-04-14'],
+            options=['claude-sonnet-4-20250514', 'gpt-4.1-2025-04-14', 'qwen3-coder:30b-a3b-q8_0'],
             index=0 if st.session_state.model_generation_model == 'claude-sonnet-4-20250514' else 1,
             help="Choose the AI model to generate Pydantic data models from your field configurations"
         )
@@ -756,7 +757,7 @@ def configuration_section():
             extraction_options = ['gpt-4.1-2025-04-14']
             default_extraction = 'gpt-4.1-2025-04-14'
         else:
-            extraction_options = ['gpt-4.1-2025-04-14', 'claude-sonnet-4-20250514']
+            extraction_options = ['gpt-4.1-2025-04-14', 'claude-sonnet-4-20250514', 'qwen3-coder:30b-a3b-q8_0']
             default_extraction = st.session_state.extraction_model
             
         if default_extraction not in extraction_options:
@@ -770,8 +771,8 @@ def configuration_section():
             disabled=azure_enabled and st.session_state.extraction_model != 'gpt-4.1-2025-04-14'
         )
         
-        # Show disabled message if Azure is enabled and Claude was selected
-        if azure_enabled and st.session_state.extraction_model and 'claude' in st.session_state.extraction_model.lower():
+        # Show disabled message if Azure is enabled and Claude or Ollama was selected
+        if azure_enabled and st.session_state.extraction_model and ('claude' in st.session_state.extraction_model.lower() or 'qwen3-coder' in st.session_state.extraction_model.lower()):
             st.warning("⚠️ This application uses only OpenAI model with Azure endpoint for extraction task")
     
     with col3:
@@ -1067,14 +1068,16 @@ def run_extraction():
     try:
         # Get API configuration and model selections
         api_config = get_api_config()
-        model_generation_model = st.session_state.get('model_generation_model', 'claude-sonnet-4-20250514')
-        extraction_model = st.session_state.get('extraction_model', 'gpt-4.1-2025-04-14')
+        # model_generation_model = st.session_state.get('model_generation_model', 'claude-sonnet-4-20250514')
+        # extraction_model = st.session_state.get('extraction_model', 'gpt-4.1-2025-04-14')
+        model_generation_model = 'qwen3-coder:30b-a3b-q8_0'
+        extraction_model = 'qwen3-coder:30b-a3b-q8_0'
         
         # Ensure models are strings and not None
-        if not model_generation_model:
-            model_generation_model = 'claude-sonnet-4-20250514'
-        if not extraction_model:
-            extraction_model = 'gpt-4.1-2025-04-14'
+        # if not model_generation_model:
+        #     model_generation_model = 'claude-sonnet-4-20250514'
+        # if not extraction_model:
+        #     extraction_model = 'gpt-4.1-2025-04-14'
         
         # Initialize components with model selections and API config
         # Pass API config for OpenAI model generation when Azure is enabled
@@ -1085,13 +1088,18 @@ def run_extraction():
         document_parser = DocumentParser()
         
         # Initialize extractor based on extraction model selection
-        if extraction_model and 'claude' in extraction_model.lower():
-            # If Claude is selected for extraction (only when not using Azure)
-            extractor = ClaudeExtractor(model_selection=extraction_model)
-        else:
-            # Use OpenAI for extraction
-            extractor = OpenAIExtractor(api_config=api_config)
-        
+        # if extraction_model and 'claude' in extraction_model.lower():
+        #     # If Claude is selected for extraction (only when not using Azure)
+        #     extractor = ClaudeExtractor(model_selection=extraction_model)
+        # elif extraction_model and 'ollama' in extraction_model.lower():
+        #     # If Ollama is selected for extraction
+        #     extractor = OllamaExtractor(api_config=api_config)
+        # else:
+        #     # Use OpenAI for extraction
+        #     extractor = OpenAIExtractor(api_config=api_config)
+
+        extractor = OllamaExtractor(api_config=api_config)
+
         # Generate models and prompts
         config = export_configuration()
         
@@ -1109,7 +1117,8 @@ def run_extraction():
         
         if st.session_state.rebuild_models:
             # Generate new models
-            model_display_name = "Claude" if model_generation_model and 'claude' in model_generation_model.lower() else "OpenAI GPT-4.1"
+            model_display_name = "Ollama Qwen"
+            # model_display_name = "Claude" if model_generation_model and 'claude' in model_generation_model.lower() else "OpenAI GPT-4.1"
             status_text.text(f"🔧 Generating new Pydantic models using {model_display_name}...")
             progress_bar.progress(10)
             try:
@@ -1184,8 +1193,11 @@ def run_extraction():
         
         # Step 3: Extract data
         # Dynamic extraction model display
-        extraction_display_name = "Claude" if extraction_model and 'claude' in extraction_model.lower() else "OpenAI GPT-4.1"
-        azure_text = " (Azure)" if api_config.get('use_azure', False) else ""
+        # extraction_display_name = "Claude" if extraction_model and 'claude' in extraction_model.lower() else "OpenAI GPT-4.1"
+        # azure_text = " (Azure)" if api_config.get('use_azure', False) else ""
+        extraction_display_name = "Ollama Qwen"
+        azure_text = ""
+
         status_text.text(f"🧠 Extracting data from {len(parsed_documents)} documents using {extraction_display_name}{azure_text}...")
         progress_bar.progress(70)
         

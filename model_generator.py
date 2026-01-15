@@ -9,23 +9,26 @@ from pathlib import Path
 import logging
 from pydantic import BaseModel
 from claude_client import ClaudeClient
+from ollama_client import OllamaClient
 from openai_client import OpenAIClient
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 class ModelGenerator:
-    """Dynamic Pydantic model generator using Claude AI or OpenAI"""
+    """Dynamic Pydantic model generator using Claude AI or OpenAI or Ollama"""
     
     def __init__(self, model_selection='claude-3-5-sonnet-20241022', api_config=None):
         self.model_selection = model_selection
         self.api_config = api_config
         self.claude_client = None
         self.openai_client = None
-        
+        self.ollama_client = None
         # Initialize the appropriate client based on model selection
         if 'claude' in model_selection.lower():
             self.claude_client = ClaudeClient()
+        elif 'qwen' in model_selection.lower():
+            self.ollama_client = OllamaClient(api_config=api_config)
         else:
             # For OpenAI models, use centralized OpenAI client
             self.openai_client = OpenAIClient(api_config=api_config)
@@ -64,6 +67,8 @@ class ModelGenerator:
             # Generate Pydantic model code using selected model
             if self.claude_client:
                 model_code = self.claude_client.generate_pydantic_models(field_config)
+            elif self.ollama_client:
+                model_code = self.ollama_client.generate_pydantic_models(field_config)
             else:
                 model_code = self.openai_client.generate_pydantic_models(field_config)
             
@@ -76,7 +81,13 @@ class ModelGenerator:
             return main_model_class, model_code
             
         except Exception as e:
-            model_name = "Claude" if self.claude_client else "OpenAI"
+            model_name = ""
+            if self.ollama_client:
+                model_name = "Ollama Qwen"
+            elif self.claude_client:
+                model_name = "Claude"
+            else:   
+                model_name = "OpenAI"
             logger.warning(f"{model_name} model generation failed: {e}. Using fallback model generation.")
             
             # Fallback to manual model generation
@@ -198,6 +209,7 @@ Make sure all enum values are properly formatted and all field types are correct
                 temp_file_path = f.name
             
             # Test if the code is syntactically valid
+            logger.info(f"Generated code : {temp_file_path}\n")
             try:
                 with open(temp_file_path, 'r') as f:
                     compile(f.read(), temp_file_path, 'exec')
