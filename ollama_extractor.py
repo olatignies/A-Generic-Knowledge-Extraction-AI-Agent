@@ -19,8 +19,7 @@ class OllamaExtractor:
         # Use centralized Ollama client
         self.ollama_client = OllamaClient(api_config=api_config)
         self.client = self.ollama_client.client
-#        self.model = self.ollama_client.model
-        self.model = 'qwen3-coder:30b-a3b-q8_0'
+        self.model = self.ollama_client.model
         self.api_config = self.ollama_client.api_config
         
         self.max_tokens = 4000
@@ -68,6 +67,9 @@ Content:
 {document_content}
 """       
         try:
+            # write full prompt to a file for debugging
+            with open(f"full_prompt_{document_metadata.get('file_name', 'output')}.txt", 'w') as f:
+                f.write(full_prompt)
             logger.info(f"Extracting data from document: {document_metadata.get('file_name', 'Unknown')} using Ollama model: {self.model}")
             start_time = time.time()
             
@@ -95,6 +97,10 @@ Content:
 
             # Parse the JSON response
             extracted_json = json.loads(response['message']['content'])
+
+            # write extracted json to a file for debugging
+            with open(f"extracted_{document_metadata.get('file_name', 'output')}.json", 'w') as outfile:
+                json.dump(extracted_json, outfile, indent=2)
             
             # Validate and create model instance
             try:

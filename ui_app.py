@@ -51,7 +51,7 @@ def get_api_config():
         return {
             'use_azure': False,
             'api_key': openai_api_key,
-            'model': 'gpt-4.1-2025-04-14',  # Chat completion model
+            'model': 'ministral-3:8b-instruct-2512-fp16',  # Chat completion model
         }
 
 # Page configuration
@@ -745,7 +745,7 @@ def configuration_section():
         
         st.session_state.model_generation_model = st.selectbox(
             "Model for Data Model Generation",
-            options=['claude-sonnet-4-20250514', 'gpt-4.1-2025-04-14', 'qwen3-coder:30b-a3b-q8_0'],
+            options=['claude-sonnet-4-20250514', 'gpt-4.1-2025-04-14'],
             index=0 if st.session_state.model_generation_model == 'claude-sonnet-4-20250514' else 1,
             help="Choose the AI model to generate Pydantic data models from your field configurations"
         )
@@ -757,7 +757,7 @@ def configuration_section():
             extraction_options = ['gpt-4.1-2025-04-14']
             default_extraction = 'gpt-4.1-2025-04-14'
         else:
-            extraction_options = ['gpt-4.1-2025-04-14', 'claude-sonnet-4-20250514', 'qwen3-coder:30b-a3b-q8_0']
+            extraction_options = ['gpt-4.1-2025-04-14', 'claude-sonnet-4-20250514']
             default_extraction = st.session_state.extraction_model
             
         if default_extraction not in extraction_options:
@@ -772,7 +772,7 @@ def configuration_section():
         )
         
         # Show disabled message if Azure is enabled and Claude or Ollama was selected
-        if azure_enabled and st.session_state.extraction_model and ('claude' in st.session_state.extraction_model.lower() or 'qwen3-coder' in st.session_state.extraction_model.lower()):
+        if azure_enabled and st.session_state.extraction_model and ('claude' in st.session_state.extraction_model.lower() or 'ministral' in st.session_state.extraction_model.lower()):
             st.warning("⚠️ This application uses only OpenAI model with Azure endpoint for extraction task")
     
     with col3:
@@ -1070,8 +1070,8 @@ def run_extraction():
         api_config = get_api_config()
         # model_generation_model = st.session_state.get('model_generation_model', 'claude-sonnet-4-20250514')
         # extraction_model = st.session_state.get('extraction_model', 'gpt-4.1-2025-04-14')
-        model_generation_model = 'qwen3-coder:30b-a3b-q8_0'
-        extraction_model = 'qwen3-coder:30b-a3b-q8_0'
+        model_generation_model = 'ministral-3:8b-instruct-2512-fp16'
+        extraction_model = 'ministral-3:8b-instruct-2512-fp16'
         
         # Ensure models are strings and not None
         # if not model_generation_model:
@@ -1117,7 +1117,7 @@ def run_extraction():
         
         if st.session_state.rebuild_models:
             # Generate new models
-            model_display_name = "Ollama Qwen"
+            model_display_name = "Ollama Ministral"
             # model_display_name = "Claude" if model_generation_model and 'claude' in model_generation_model.lower() else "OpenAI GPT-4.1"
             status_text.text(f"🔧 Generating new Pydantic models using {model_display_name}...")
             progress_bar.progress(10)
@@ -1195,7 +1195,7 @@ def run_extraction():
         # Dynamic extraction model display
         # extraction_display_name = "Claude" if extraction_model and 'claude' in extraction_model.lower() else "OpenAI GPT-4.1"
         # azure_text = " (Azure)" if api_config.get('use_azure', False) else ""
-        extraction_display_name = "Ollama Qwen"
+        extraction_display_name = "Ollama Ministral"
         azure_text = ""
 
         status_text.text(f"🧠 Extracting data from {len(parsed_documents)} documents using {extraction_display_name}{azure_text}...")

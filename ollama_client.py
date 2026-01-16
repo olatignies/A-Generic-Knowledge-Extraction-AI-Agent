@@ -24,13 +24,14 @@ class OllamaClient:
     def _get_default_config(self) -> Dict[str, Any]:
         """Get default Ollama configuration"""
         return {
-            'model': 'qwen3-coder:30b-a3b-q8_0'
+#            'model': 'qwen3-coder:30b-a3b-q8_0',
+            'model': 'ministral-3:8b-instruct-2512-fp16'
         }
         
     def _initialize_standard_client(self):
         """Initialize standard Ollama client"""
         try:
-            self.model = self.api_config.get('model', 'qwen3-coder:30b-a3b-q8_0')
+            self.model = self.api_config.get('model', 'ministral-3:8b-instruct-2512-fp16')
             logger.info("Initialized standard Ollama client")
             
         except Exception as e:

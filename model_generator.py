@@ -27,7 +27,7 @@ class ModelGenerator:
         # Initialize the appropriate client based on model selection
         if 'claude' in model_selection.lower():
             self.claude_client = ClaudeClient()
-        elif 'qwen' in model_selection.lower():
+        elif 'ministral' in model_selection.lower():
             self.ollama_client = OllamaClient(api_config=api_config)
         else:
             # For OpenAI models, use centralized OpenAI client
@@ -63,6 +63,13 @@ class ModelGenerator:
         
         logger.info(f"Generating models for use case: {field_config['use_case']}")
         
+        json_structure = '''
+            {{ 
+            "field_name_1": "extracted_value_or_n/a", 
+            "field_name_2": ["list", "of", "values"], 
+            "field_name_3": "enum_option_or_n/a" 
+            }} 
+        '''
         try:
             # Generate Pydantic model code using selected model
             if self.claude_client:
@@ -73,7 +80,8 @@ class ModelGenerator:
                 model_code = self.openai_client.generate_pydantic_models(field_config)
             
             # Generate extraction prompt using static template with embedded models
-            self.extraction_prompt = self._create_static_extraction_prompt(field_config, model_code)
+            json_structure = self._create_json_structure(field_config['main_model_name'])
+            self.extraction_prompt = self._create_static_extraction_prompt(field_config, model_code, json_structure)
             
             # Save and import the generated model
             main_model_class = self._create_model_from_code(model_code, field_config['main_model_name'])
@@ -83,16 +91,23 @@ class ModelGenerator:
         except Exception as e:
             model_name = ""
             if self.ollama_client:
-                model_name = "Ollama Qwen"
+                model_name = "Ollama Ministral"
             elif self.claude_client:
                 model_name = "Claude"
             else:   
                 model_name = "OpenAI"
             logger.warning(f"{model_name} model generation failed: {e}. Using fallback model generation.")
+
+            # write failed model code to file for debugging using use case name
+            use_case_safe = re.sub(r'[^a-zA-Z0-9_]', '_', field_config.get('use_case', 'use_case'))
+            fallback_model_path = f"fallback_model_{use_case_safe}.py"
+            with open(fallback_model_path, 'w', encoding='utf-8') as f:
+                f.write(model_code)
             
             # Fallback to manual model generation
             model_code = self._create_fallback_model(field_config)
-            self.extraction_prompt = self._create_static_extraction_prompt(field_config, model_code)
+            json_structure = self._create_fallback_json_structure(field_config)
+            self.extraction_prompt = self._create_static_extraction_prompt(field_config, model_code, json_structure)
             
             main_model_class = self._create_model_from_code(model_code, field_config['main_model_name'])
             
@@ -242,7 +257,46 @@ Make sure all enum values are properly formatted and all field types are correct
             logger.error(f"Error creating model from code: {e}")
             logger.error(f"Generated code:\n{model_code}")
             raise
-    
+
+    def _create_json_structure(self, main_model_name: str) -> str:
+        """Create JSON structure from the main model class"""
+        try:
+            model_class = self.generated_models.get(main_model_name)
+            if not model_class:
+                logger.error(f"Model class {main_model_name} not found for JSON structure creation")
+                return "{}"
+
+            logger.info(f"Creating JSON structure for model: {main_model_name}")
+
+            json_structure = {}
+            model_fields = model_class.model_fields
+            logger.info(f"Model fields: {model_fields}")
+
+            for field_name, field_info in model_fields.items():
+                annotation = str(field_info.annotation)
+                logger.info(f"Processing field: {field_name} with annotation: {annotation}")
+                # Determine the placeholder value based on type
+                if 'List[' in annotation:
+                    json_structure[field_name] = ["value1", "value2"]
+                elif 'int' in annotation:
+                    json_structure[field_name] = 0
+                elif 'float' in annotation:
+                    json_structure[field_name] = 0.0
+                elif 'bool' in annotation:
+                    json_structure[field_name] = False
+                elif 'Optional[' in annotation:
+                    json_structure[field_name] = "extracted_value_or_null"
+                else:
+                    json_structure[field_name] = "extracted_value_or_n/a"
+
+            logger.info(f"Generated JSON structure: {json.dumps(json_structure, indent=2)}")
+
+            return json.dumps(json_structure, indent=2)
+
+        except Exception as e:
+            logger.error(f"Error creating JSON structure: {e}")
+            return "{}"
+
     def _clean_generated_code(self, code: str) -> str:
         """Clean the generated code to remove markdown formatting and fix common issues"""
         import re
@@ -526,6 +580,37 @@ Make sure all enum values are properly formatted and all field types are correct
         
         return '\n'.join(model_code)
     
+    def _create_fallback_json_structure(self, field_config: Dict[str, Any]) -> str:
+        """Create a fallback JSON structure that matches the fallback model"""
+        
+        json_structure = {}
+        
+        for field in field_config.get('fields', []):
+            original_field_name = field.get('field_name', '')
+            # Always use snake_case for field names to avoid alias issues
+            field_name = original_field_name.replace(' ', '_').replace('-', '_').lower()
+            field_type = field.get('field_type', 'str')
+            required = field.get('required', True)
+            
+            # Determine placeholder value based on type
+            if field.get('enum_values') and len(field['enum_values']) > 0:
+                if field_type == 'list[enum]' or (field_type == 'list[str]' and field.get('enum_values')):
+                    json_structure[field_name] = ["value1", "value2"]
+                else:
+                    json_structure[field_name] = "enum_option_or_n/a"
+            elif field_type == 'list[str]':
+                json_structure[field_name] = ["value1", "value2"]
+            elif field_type == 'int':
+                json_structure[field_name] = 0
+            elif field_type == 'float':
+                json_structure[field_name] = 0.0
+            elif field_type == 'bool':
+                json_structure[field_name] = False
+            else:
+                json_structure[field_name] = "extracted_value_or_n/a"
+        
+        return json.dumps(json_structure, indent=2)
+    
     def _create_fallback_prompt(self, field_config: Dict[str, Any], model_code: str) -> str:
         """Create a fallback extraction prompt that embeds the model code when Claude generation fails"""
         
@@ -597,7 +682,7 @@ Make sure all enum values are properly formatted and all field types are correct
         
         return '\n'.join(prompt_parts)
     
-    def _create_static_extraction_prompt(self, field_config: Dict[str, Any], model_code: str) -> str:
+    def _create_static_extraction_prompt(self, field_config: Dict[str, Any], model_code: str, json_structure: str) -> str:
         """Create a comprehensive static extraction prompt template with embedded models"""
         
         use_case = field_config.get('use_case', 'Document Analysis')
@@ -651,11 +736,7 @@ For example: "due_date", "bank_name", "car_type" - NOT "Due date", "bank name", 
 
 Example output structure:
 ```json
-{{
-  "field_name_1": "extracted_value_or_n/a",
-  "field_name_2": ["list", "of", "values"],
-  "field_name_3": "enum_option_or_n/a"
-}}
+{json_structure}
 ```
 
 VALIDATION CHECKLIST:

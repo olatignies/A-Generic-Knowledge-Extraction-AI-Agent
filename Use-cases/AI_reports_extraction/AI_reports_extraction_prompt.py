@@ -233,9 +233,22 @@ For example: "due_date", "bank_name", "car_type" - NOT "Due date", "bank name", 
 Example output structure:
 ```json
 {
-  "field_name_1": "extracted_value_or_n/a",
-  "field_name_2": ["list", "of", "values"],
-  "field_name_3": "enum_option_or_n/a"
+  "company": "extracted_value_or_n/a",
+  "experts": "extracted_value_or_n/a",
+  "ai_field": "enum_option_or_n/a",
+  "domain": "enum_option_or_n/a",
+  "intended_ai_idea": "extracted_value_or_n/a",
+  "recommendations": "extracted_value_or_n/a",
+  "company_type": "enum_option_or_n/a",
+  "ai_maturity": "enum_option_or_n/a",
+  "consultation_date": "extracted_value_or_n/a",
+  "country": "extracted_value_or_n/a",
+  "consultation_type": "enum_option_or_n/a",
+  "technical_expertise": "enum_option_or_n/a",
+  "target_group": "enum_option_or_n/a",
+  "services_sought": "enum_option_or_n/a",
+  "data_type": "enum_option_or_n/a",
+  "recommendation_categories": "enum_option_or_n/a"
 }
 ```
 
